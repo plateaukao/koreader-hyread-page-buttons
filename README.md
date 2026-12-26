@@ -1,75 +1,48 @@
 # koreader-hyread-page-buttons
 
-Custom [KOReader](https://github.com/koreader/koreader) `event_map.lua` that
-enables the physical Page Up / Page Down buttons on **HyRead Gaze** e-readers
-(tested on HyRead Gaze M08P, Android 14 / Haoqing ROM) without modifying or
-rebuilding KOReader.
+提供給 **HyRead Gaze** 電子書閱讀器使用的 [KOReader](https://github.com/koreader/koreader)
+自訂按鍵對應檔（`event_map.lua`），無需修改或重新編譯 KOReader APK，即可讓側邊實體上下翻頁鍵正常運作。
 
-## Why the buttons don't work out of the box
+已於 **HyRead Gaze M08P**（Android 14 / Haoqing ROM）實測可用。
 
-On HyRead Gaze (Haoqing / Rockchip) Android ROMs, the side page-turn buttons
-emit vendor-specific Android keycodes instead of standard AOSP keycodes:
+## 安裝方式
 
-| Button | Linux scancode (`gpio-keys`) | Android keycode |
-|--------|------------------------------|-----------------|
-| Page Up | `603` (`0x025b`) | `319` (`KEYCODE_HAOQING_PAGE_UP`) |
-| Page Down | `604` (`0x025c`) | `320` (`KEYCODE_HAOQING_PAGE_DOWN`) |
-
-Normal Android apps receive standard `VOLUME_UP`/`VOLUME_DOWN` or
-`PAGE_UP`/`PAGE_DOWN` events because the ROM rewrites `319`/`320` inside
-`DecorView.dispatchKeyEvent()`. KOReader uses `NativeActivity` (`AInputQueue`),
-which reads raw `AInputEvent`s **before** `DecorView.dispatchKeyEvent()` runs,
-so KOReader sees `319` and `320` directly and drops them because they are not in
-its default Android keymap.
-
-## Install
-
-1. Download [`event_map.lua`](event_map.lua).
-2. Copy it into KOReader's settings folder on your device:
+1. 下載本專案的 [`event_map.lua`](event_map.lua)（點開檔案後按右上角 **Download raw file**）。
+2. 將檔案複製到閱讀器內部儲存空間的 KOReader 設定資料夾：
 
    ```text
    /sdcard/koreader/settings/event_map.lua
    ```
 
-   Or via `adb`:
+   （若使用電腦透過 ADB 推送：）
 
    ```bash
    adb push event_map.lua /sdcard/koreader/settings/
    ```
 
-3. Fully close and restart KOReader.
+3. **完整關閉並重新啟動 KOReader**，即可使用實體鍵翻頁。
 
-> **Already have a custom `event_map.lua`?** Merge the two `[319]` and `[320]`
-> entries into your existing table instead of overwriting the file.
+> **注意**：如果你的 `/sdcard/koreader/settings/` 裡原本就已經有自訂的 `event_map.lua`，請把 `[319]` 與 `[320]` 這兩行合併進原本的檔案，不要直接覆蓋。
 
-## Swapping button direction
+## 調整翻頁鍵方向
 
-Use KOReader's built-in setting:
-**Top menu → Gear icon → Navigation → Physical buttons → Invert page turn buttons**
+如果按鍵上下頁方向與你的握持習慣相反，可直接在 KOReader 中切換，不需改檔：
 
-(Or swap `"LPgBack"` and `"LPgFwd"` inside `event_map.lua`.)
+**上方選單 → 齒輪圖示（設定）→ 導覽 → 實體按鍵 → 反轉翻頁鍵**
 
----
+也可以直接編輯 `event_map.lua`，將 `"LPgBack"` 與 `"LPgFwd"` 對調。
 
-## 繁體中文安裝說明
+## 為什麼原本實體鍵在 KOReader 裡沒反應？
 
-修正 **HyRead Gaze**（已於 M08P / Android 14 實測）實體翻頁鍵在
-**KOReader** 中無反應的問題，無需修改或重新編譯 KOReader APK。
+HyRead Gaze（Haoqing / Rockchip）系統的側邊實體翻頁鍵，在系統底層送出的是廠商自訂的 Android keycode，而不是標準 AOSP 鍵碼：
 
-### 原因說明
+| 實體按鍵 | Linux scancode（`gpio-keys`） | Android keycode |
+|----------|-------------------------------|-----------------|
+| 上一頁 | `603`（`0x025b`） | `319`（`KEYCODE_HAOQING_PAGE_UP`） |
+| 下一頁 | `604`（`0x025c`） | `320`（`KEYCODE_HAOQING_PAGE_DOWN`） |
 
-HyRead Gaze（Haoqing ROM）的實體翻頁鍵底層送出的是廠商自訂 keycode
-`319`（`KEYCODE_HAOQING_PAGE_UP`）與 `320`（`KEYCODE_HAOQING_PAGE_DOWN`）。
-一般 Android App 是透過系統修補過的 `DecorView.dispatchKeyEvent()` 把它們轉成
-音量鍵或上下頁鍵；但 KOReader 使用 `NativeActivity` 直接讀取原生
-`AInputQueue`，跳過了這層轉換，導致 `319`/`320` 未在預設按鍵表中而被忽略。
+一般的 Android App（包含 HyRead 內建軟體、EinkBro，甚至 KOReader 內建的相容性測試畫面）之所以能收到正常的音量鍵或翻頁鍵，是因為廠商在系統層的 `DecorView.dispatchKeyEvent()` 裡把 `319` / `320` 轉成標準的 `VOLUME_UP/DOWN`（`24`/`25`）或 `PAGE_UP/DOWN`（`92`/`93`）。
 
-### 安裝步驟
+但 KOReader 主程式採用 Android 的 `NativeActivity`，直接從底層 `AInputQueue` 攔截按鍵事件，跳過了 `DecorView.dispatchKeyEvent()` 的轉換流程；因此 KOReader 收到的是原始的 `319` 與 `320`，因為這兩個鍵碼不在預設按鍵表內而被直接忽略。
 
-1. 下載 [`event_map.lua`](event_map.lua)。
-2. 複製到閱讀器內部儲存空間的 KOReader 設定資料夾：
-   `/sdcard/koreader/settings/event_map.lua`
-3. 完整關閉並重新啟動 KOReader 即可使用實體鍵翻頁。
-
-若翻頁方向與習慣相反，可在 KOReader 中設定：
-**上方選單 → 齒輪 → 導覽 → 實體按鍵 → 反轉翻頁鍵**。
+透過 KOReader 內建支援的使用者自訂 `event_map.lua` 將 `319` / `320` 對應為 `LPgBack` / `LPgFwd`，即可直接解決問題，同時保留 KOReader 本身的旋轉自動切換與反轉按鍵功能。
